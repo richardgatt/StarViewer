@@ -1,0 +1,1422 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>StarViewer - Basketball Box Score Viewer</title>
+    <!--Concept by Richard Gatt 2026 - Requires files created in sister app StarTracker to view data-->
+    <meta name="theme-color" content="#0f172a">
+    <meta name="description" content="Live & Concluded Basketball Box Score Viewer">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        @media print {
+            @page {
+                size: A4 landscape;
+                margin: 8mm;
+            }
+
+            html, body {
+                background-color: #ffffff !important;
+                color: #000000 !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                width: 100% !important;
+            }
+
+            header,
+            #view-settings,
+            #boxscoreControlsBar,
+            #boxscoreExportBar,
+            #liveScreenBoxScoreWrapper,
+            #emptyMatchState {
+                display: none !important;
+            }
+
+            main {
+                max-width: 100% !important;
+                width: 100% !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+
+            #view-boxscore {
+                display: block !important;
+                width: 100% !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+
+            #printBoxScoreContainer {
+                display: block !important;
+                width: 100% !important;
+            }
+
+            .print-landscape-page {
+                page-break-after: always;
+                break-after: page;
+                width: 100% !important;
+                box-sizing: border-box;
+                padding-top: 2px;
+            }
+
+            .print-landscape-page:last-child {
+                page-break-after: auto;
+                break-after: auto;
+            }
+
+            .print-card {
+                background-color: #ffffff !important;
+                border: 1px solid #94a3b8 !important;
+                border-radius: 6px !important;
+                padding: 6px 10px !important;
+                margin-bottom: 8px !important;
+                box-shadow: none !important;
+            }
+
+            .print-card h3 {
+                font-size: 12px !important;
+                font-weight: 800 !important;
+                color: #0f172a !important;
+                margin: 0 0 4px 0 !important;
+                text-transform: uppercase;
+            }
+
+            #printBoxScoreContainer table {
+                width: 100% !important;
+                border-collapse: collapse !important;
+                font-size: 9.5px !important;
+                line-height: 1.15 !important;
+            }
+
+            #printBoxScoreContainer th,
+            #printBoxScoreContainer td {
+                padding: 3px 4px !important;
+                color: #000000 !important;
+                border: 1px solid #cbd5e1 !important;
+                background-color: #ffffff !important;
+            }
+
+            #printBoxScoreContainer thead th {
+                background-color: #f1f5f9 !important;
+                font-weight: 800 !important;
+                color: #0f172a !important;
+            }
+
+            #printBoxScoreContainer tfoot td {
+                background-color: #f8fafc !important;
+                font-weight: 800 !important;
+                border-top: 2px solid #64748b !important;
+            }
+        }
+
+        #view-boxscore {
+            font-size: 1.5rem;
+        }
+
+        #view-boxscore table {
+            font-size: 1.25rem;
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #090d16;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1e2d4a;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #f97316;
+        }
+		
+		@keyframes liveGlowDim {
+            0%, 100% {
+                opacity: 1;
+                transform: scale(1.15);
+                filter: drop-shadow(0 0 6px #ff2a55) drop-shadow(0 0 12px rgba(255, 42, 85, 0.9));
+            }
+            50% {
+                opacity: 0.35;
+                transform: scale(0.85);
+                filter: drop-shadow(0 0 1px rgba(255, 42, 85, 0.2));
+            }
+        }
+
+        .live-dot-pulse {
+            animation: liveGlowDim 2.6s ease-in-out infinite;
+            will-change: opacity, transform, filter;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased min-h-screen flex flex-col selection:bg-orange-500 selection:text-white">
+
+    <!-- TOP HEADER WITH SCOREBOARD & 3 MENU ITEMS -->
+    <header class="bg-slate-900/90 backdrop-blur-md border-b border-slate-800 sticky top-0 z-40 px-2 sm:px-3 py-2 shadow-xl">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+
+            <!-- LEFT: STARVIEWER BRANDING -->
+            <div class="flex items-center space-x-2 shrink-0">
+                <div class="bg-gradient-to-tr from-orange-600 via-amber-500 to-yellow-400 p-1.5 sm:p-2 rounded-xl text-slate-950 font-black shadow-lg shadow-orange-950/40">
+                    <i class="fa-solid fa-star-half-stroke text-base sm:text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="font-black text-base md:text-lg tracking-tight leading-none bg-gradient-to-r from-orange-400 via-amber-300 to-yellow-200 bg-clip-text text-transparent whitespace-nowrap">
+                        StarViewer <span class="text-[9px] px-1 py-0.5 rounded bg-orange-950/80 text-orange-400 font-bold border border-orange-800/50">PRO</span>
+                    </h1>
+                    <p class="text-[10px] text-slate-400 font-medium hidden lg:block mt-0.5">Live & Concluded Box Scores</p>
+                </div>
+            </div>
+
+            <!-- CENTER: MINI MATCH SCOREBOARD -->
+            <div class="flex-1 max-w-xl mx-1 sm:mx-2 bg-slate-950/80 rounded-xl px-2.5 py-2 border border-slate-800/90 shadow-inner overflow-hidden flex items-center">
+                <div class="grid grid-cols-12 gap-1.5 items-center w-full">
+                    <div class="col-span-5 flex items-center justify-between bg-slate-900/90 px-2.5 py-1.5 rounded-lg border border-slate-800/80">
+                        <div class="flex items-center space-x-1.5 min-w-0 truncate">
+                            <span class="w-3 h-3 rounded-full shrink-0 bg-orange-500" id="homeColorBadge"></span>
+                            <span class="text-sm sm:text-base font-black tracking-tight truncate text-white uppercase" id="homeScoreName">HOME</span>
+                        </div>
+                        <span class="text-2xl sm:text-4xl font-black font-mono text-white leading-none pl-2" id="homeScore">-</span>
+                    </div>
+
+                    <div id="periodStatusBox" class="col-span-2 flex flex-col items-center justify-center bg-orange-950/80 rounded border border-orange-800/60 font-mono min-h-[58px] sm:min-h-[66px] px-2 py-1.5 text-center overflow-hidden">
+                        <span id="matchModeBadge" class="inline-flex items-center justify-center gap-1 text-[9px] sm:text-[10px] font-extrabold uppercase text-white tracking-wider leading-none">
+                            <span id="liveIndicatorDot" class="hidden live-dot-pulse inline-block w-2.5 h-2.5 rounded-full bg-[#ff2a55] shrink-0"></span>
+                            <span id="matchModeLabel">READY</span>
+                        </span>
+                        <span class="mt-1.5 text-xl sm:text-3xl font-black uppercase text-orange-400 leading-none text-center truncate" id="periodDisplay">--</span>
+                    </div>
+
+                    <div class="col-span-5 flex items-center justify-between bg-slate-900/90 px-2.5 py-1.5 rounded-lg border border-slate-800/80">
+                        <span class="text-2xl sm:text-4xl font-black font-mono text-white leading-none pr-2" id="awayScore">-</span>
+                        <div class="flex items-center space-x-1.5 min-w-0 truncate justify-end">
+                            <span class="text-sm sm:text-base font-black tracking-tight truncate text-white uppercase" id="awayScoreName">AWAY</span>
+                            <span class="w-3 h-3 rounded-full shrink-0 bg-sky-400" id="awayColorBadge"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RIGHT: 3 NAVIGATION MENU ITEMS -->
+            <nav class="flex items-center space-x-1.5 shrink-0">
+                <button onclick="handleSourceMenuClick('live')" id="menu-live" class="menu-btn px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-slate-300 hover:border-orange-500 hover:text-orange-400 text-[15px] font-bold transition flex items-center space-x-1.5">
+                    <i class="fa-solid fa-tower-broadcast text-orange-400"></i>
+                    <span>View Live Score</span>
+                </button>
+                <button onclick="handleSourceMenuClick('concluded')" id="menu-concluded" class="menu-btn px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-slate-300 hover:border-orange-500 hover:text-orange-400 text-[15px] font-bold transition flex items-center space-x-1.5">
+                    <i class="fa-solid fa-flag-checkered text-emerald-400"></i>
+                    <span>View Concluded Score</span>
+                </button>
+                <button onclick="switchMainView('settings')" id="menu-settings" class="menu-btn px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-slate-300 hover:border-orange-500 hover:text-orange-400 text-[15px] font-bold transition flex items-center space-x-1.5">
+                    <i class="fa-solid fa-sliders text-sky-400"></i>
+                    <span>Settings</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main class="max-w-7xl mx-auto w-full flex-grow p-2 sm:p-4 space-y-6">
+
+        <!-- 1. BOX SCORE VIEW -->
+        <section id="view-boxscore" class="space-y-6">
+
+            <!-- EMPTY / INITIAL WELCOME PROMPT -->
+            <div id="emptyMatchState" class="bg-slate-900/90 rounded-2xl p-8 border border-slate-800 shadow-xl text-center space-y-4">
+                <div class="w-16 h-16 rounded-full bg-orange-950/80 border border-orange-800 text-orange-400 flex items-center justify-center mx-auto text-2xl">
+                    <i class="fa-solid fa-basketball"></i>
+                </div>
+                <h2 class="text-2xl font-extrabold text-white">No Match Loaded</h2>
+                <p class="text-[16px] text-slate-400 max-w-lg mx-auto">
+                    Select <strong class="text-orange-400">View Live Score</strong> or <strong class="text-emerald-400">View Concluded Score</strong> from the top menu to browse available match files in Google Drive.
+                </p>
+                <div class="flex flex-wrap justify-center gap-3 pt-2">
+                    <button onclick="openMatchSourceModal('live')" class="bg-orange-600 hover:bg-orange-500 text-white px-5 py-2.5 rounded-xl text-[16px] font-bold shadow-lg transition flex items-center space-x-2">
+                        <i class="fa-solid fa-tower-broadcast"></i>
+                        <span>View Live Score</span>
+                    </button>
+                    <button onclick="openMatchSourceModal('concluded')" class="bg-emerald-700 hover:bg-emerald-600 text-white px-5 py-2.5 rounded-xl text-[16px] font-bold shadow-lg transition flex items-center space-x-2">
+                        <i class="fa-solid fa-flag-checkered"></i>
+                        <span>View Concluded Score</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- LOADED BOX SCORE CONTENT -->
+            <div id="loadedBoxScoreArea" class="hidden space-y-6">
+
+                <!-- QUARTER FILTER BAR + REFRESH BUTTON -->
+                <div id="boxscoreControlsBar" class="bg-slate-900/90 rounded-2xl p-3 border border-slate-800 shadow-xl flex items-center justify-between flex-wrap gap-2">
+                    <div class="flex items-center space-x-3">
+                        <span class="text-[18px] font-bold text-slate-400 uppercase tracking-wider pl-1">
+                            <i class="fa-solid fa-filter text-orange-400 mr-1.5"></i>View Period
+                        </span>
+                        <span id="loadedFileMeta" class="text-[14px] font-mono text-slate-400 bg-slate-950 px-2.5 py-1 rounded-lg border border-slate-800 truncate max-w-xs sm:max-w-md"></span>
+                    </div>
+
+                    <div class="flex items-center space-x-1.5 overflow-x-auto pb-0.5">
+                        <button id="refreshMatchBtn" onclick="refreshCurrentMatchFile()" title="Reload latest matches from Drive" class="px-3 py-1.5 rounded-xl text-[16px] font-bold bg-slate-800 hover:bg-slate-700 text-sky-400 border border-slate-700 transition flex items-center space-x-1.5 mr-1">
+							<i class="fa-solid fa-rotate"></i>
+							<span>Refresh</span>
+						</button>
+                        <button onclick="switchBoxScorePeriod('final')" id="bs-tab-final" class="box-score-period-btn px-3 py-1.5 rounded-xl text-[16px] font-bold bg-orange-600 text-white transition shadow">Final (Cumulative)</button>
+                        <button onclick="switchBoxScorePeriod(1)" id="bs-tab-1" class="box-score-period-btn px-3 py-1.5 rounded-xl text-[16px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-300 transition">Q1</button>
+                        <button onclick="switchBoxScorePeriod(2)" id="bs-tab-2" class="box-score-period-btn px-3 py-1.5 rounded-xl text-[16px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-300 transition">Q2</button>
+                        <button onclick="switchBoxScorePeriod(3)" id="bs-tab-3" class="box-score-period-btn px-3 py-1.5 rounded-xl text-[16px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-300 transition">Q3</button>
+                        <button onclick="switchBoxScorePeriod(4)" id="bs-tab-4" class="box-score-period-btn px-3 py-1.5 rounded-xl text-[16px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-300 transition">Q4</button>
+                        <button onclick="switchBoxScorePeriod('OT')" id="bs-tab-OT" class="box-score-period-btn px-3 py-1.5 rounded-xl text-[16px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-300 transition">OT</button>
+                    </div>
+                </div>
+
+                <!-- LIVE SCREEN TABLES WRAPPER -->
+                <div id="liveScreenBoxScoreWrapper" class="space-y-6">
+                    <!-- QUARTER SUMMARY CARD -->
+                    <div class="bg-slate-900/90 rounded-2xl p-4 border border-slate-800 shadow-xl overflow-x-auto">
+                        <h3 class="text-[18px] font-bold text-slate-300 uppercase tracking-wider mb-3 flex items-center space-x-2">
+                            <i class="fa-solid fa-chart-pie text-orange-400"></i>
+                            <span>Quarter Breakdown Summary</span>
+                        </h3>
+                        <table class="w-full text-center font-mono">
+                            <thead>
+                                <tr class="text-slate-400 border-b border-slate-800">
+                                    <th class="text-[20px] py-2 text-left px-2">Team</th>
+                                    <th class="text-[20px] py-2 px-2">Q1</th>
+                                    <th class="text-[20px] py-2 px-2">Q2</th>
+                                    <th class="text-[20px] py-2 px-2">Q3</th>
+                                    <th class="text-[20px] py-2 px-2">Q4</th>
+                                    <th class="text-[20px] py-2 px-2">OT</th>
+                                    <th class="text-[20px] py-2 px-2 font-black text-orange-400">TOTAL</th>
+                                </tr>
+                            </thead>
+                            <tbody id="quarterSummaryBody" class="divide-y divide-slate-800/60 font-mono font-bold"></tbody>
+                        </table>
+                    </div>
+
+                    <!-- HOME BOX SCORE TABLE -->
+                    <div id="homeBoxSection" class="bg-slate-900/90 rounded-2xl p-4 border border-slate-800 shadow-xl space-y-3">
+                        <div class="flex justify-between items-center">
+                            <div class="flex items-center space-x-2">
+                                <span class="w-3 h-3 rounded-full" id="homeBoxBadge"></span>
+                                <h3 class="font-extrabold text-[22px] text-white" id="homeBoxTitle">Home Team Box Score</h3>
+                            </div>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-[16px] text-left font-mono">
+                                <thead class="text-[18px] text-slate-400 bg-slate-950 uppercase border-b border-slate-800">
+                                    <tr>
+                                        <th class="p-2">#</th>
+                                        <th class="py-2 px-1 text-center w-6" title="On Court"><span class="sr-only">Active</span></th>
+                                        <th class="p-2 min-w-[120px]">Player</th>
+                                        <th class="p-2 text-center">PTS</th>
+                                        <th class="p-2 text-center text-orange-400">EFF</th>
+                                        <th class="p-2 text-center">FGM/A</th>
+                                        <th class="p-2 text-center">FG%</th>
+                                        <th class="p-2 text-center">3PM/A</th>
+                                        <th class="p-2 text-center">3P%</th>
+                                        <th class="p-2 text-center">FTM/A</th>
+                                        <th class="p-2 text-center">FT%</th>
+                                        <th class="p-2 text-center">REB O|D</th>
+                                        <th class="p-2 text-center">AST</th>
+                                        <th class="p-2 text-center">STL</th>
+                                        <th class="p-2 text-center">BLK</th>
+                                        <th class="p-2 text-center">TO</th>
+                                        <th class="p-2 text-center">PF</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="homeBoxScoreBody" class="divide-y divide-slate-800/50"></tbody>
+                                <tfoot id="homeBoxScoreFoot" class="bg-slate-950 font-bold border-t-2 border-slate-700"></tfoot>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- AWAY BOX SCORE TABLE -->
+                    <div id="awayBoxSection" class="bg-slate-900/90 rounded-2xl p-4 border border-slate-800 shadow-xl space-y-3">
+                        <div class="flex justify-between items-center">
+                            <div class="flex items-center space-x-2">
+                                <span class="w-3 h-3 rounded-full" id="awayBoxBadge"></span>
+                                <h3 class="font-extrabold text-[22px] text-white" id="awayBoxTitle">Away Team Box Score</h3>
+                            </div>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-[16px] text-left font-mono">
+                                <thead class="text-[18px] text-slate-400 bg-slate-950 uppercase border-b border-slate-800">
+                                    <tr>
+                                        <th class="p-2">#</th>
+                                        <th class="py-2 px-1 text-center w-6" title="On Court"><span class="sr-only">Active</span></th>
+                                        <th class="p-2 min-w-[120px]">Player</th>
+                                        <th class="p-2 text-center">PTS</th>
+                                        <th class="p-2 text-center text-orange-400">EFF</th>
+                                        <th class="p-2 text-center">FGM/A</th>
+                                        <th class="p-2 text-center">FG%</th>
+                                        <th class="p-2 text-center">3PM/A</th>
+                                        <th class="p-2 text-center">3P%</th>
+                                        <th class="p-2 text-center">FTM/A</th>
+                                        <th class="p-2 text-center">FT%</th>
+                                        <th class="p-2 text-center">REB O|D</th>
+                                        <th class="p-2 text-center">AST</th>
+                                        <th class="p-2 text-center">STL</th>
+                                        <th class="p-2 text-center">BLK</th>
+                                        <th class="p-2 text-center">TO</th>
+                                        <th class="p-2 text-center">PF</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="awayBoxScoreBody" class="divide-y divide-slate-800/50"></tbody>
+                                <tfoot id="awayBoxScoreFoot" class="bg-slate-950 font-bold border-t-2 border-slate-700"></tfoot>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PRINT TO PDF EXPORT BAR -->
+                <div id="boxscoreExportBar" class="flex flex-wrap gap-2 justify-end pt-2">
+                    <button onclick="exportGamePDF()" class="bg-rose-700 hover:bg-rose-600 text-white px-5 py-2.5 rounded-xl text-[16px] font-bold shadow-md flex items-center space-x-2 transition">
+                        <i class="fa-solid fa-file-pdf"></i>
+                        <span>Print / Export PDF</span>
+                    </button>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- 2. SETTINGS VIEW -->
+        <section id="view-settings" class="hidden space-y-6">
+            <div class="bg-slate-900/90 rounded-2xl p-5 border border-slate-800 shadow-xl space-y-5 max-w-3xl mx-auto">
+                <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+                    <h3 class="text-[20px] font-bold text-white flex items-center space-x-2">
+                        <i class="fa-brands fa-google-drive text-orange-400"></i>
+                        <span>Google Drive Sync Settings</span>
+                    </h3>
+                    <button onclick="saveViewerSettings()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-1.5 rounded-xl text-[16px] font-bold shadow transition">
+                        Save Settings
+                    </button>
+                </div>
+
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-[16px] font-bold text-slate-300 mb-1">Google Apps Script Web App URL</label>
+                        <input type="url" id="viewerWebhookUrlInput" placeholder="https://script.google.com/macros/s/.../exec" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-[16px] text-white font-mono focus:outline-none focus:border-orange-500">
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-[16px] font-bold text-slate-300 mb-1">Live Score Folder Name</label>
+                            <input type="text" id="viewerLiveFolderInput" value="StarTracker Live" placeholder="StarTracker Live" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-[16px] text-white focus:outline-none focus:border-orange-500">
+                        </div>
+
+                        <div>
+                            <label class="block text-[16px] font-bold text-slate-300 mb-1">Concluded Match Score Folder Name</label>
+                            <input type="text" id="viewerLogsFolderInput" value="StarTracker Logs" placeholder="StarTracker Logs" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-[16px] text-white focus:outline-none focus:border-orange-500">
+                        </div>
+                    </div>
+					
+					<div class="pt-3 border-t border-slate-800 space-y-2">
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <label for="viewerAutoRefreshSlider" class="text-[16px] font-bold text-slate-300 block">Auto-Refresh Interval</label>
+                                <span class="text-[14px] text-slate-400">0 = Off (Manual Refresh button only) or <br /> Auto Refresh 30s–10m in steps of 30s<br /><br /></span>
+                            </div>
+                            <span id="viewerAutoRefreshDisplay" class="text-[16px] font-mono font-bold text-orange-400">0 min (OFF)</span>
+                        </div>
+                        <div class="flex justify-between items-center text-[14px] text-slate-400 font-mono font-bold">
+                            <span>0 (OFF)</span>
+                            <span>5 min</span>
+                            <span>10 min</span>
+                        </div>
+                        <input type="range" id="viewerAutoRefreshSlider" min="0" max="20" step="1" value="0" oninput="updateAutoRefreshDisplay(this.value)" onchange="applyAutoRefreshInterval(this.value)" class="w-full accent-orange-500 cursor-pointer h-2 bg-slate-950 rounded-lg appearance-none border border-slate-800">
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- FILE SELECTION MODAL (LIVE / CONCLUDED JSON FILES) -->
+    <div id="fileSelectModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-slate-900 rounded-2xl border border-slate-800 max-w-xl w-full p-5 space-y-4 shadow-2xl">
+            <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+                <h4 class="font-extrabold text-[18px] text-white flex items-center space-x-2">
+                    <i id="fileSelectModalIcon" class="fa-solid fa-folder-open text-orange-400"></i>
+                    <span id="fileSelectModalTitle">Select Match File</span>
+                </h4>
+                <button onclick="closeFileSelectModal()" class="text-slate-400 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div class="flex items-center justify-between text-[14px] text-slate-400">
+                <span>Folder: <strong id="fileSelectFolderLabel" class="text-slate-200 font-mono">StarTracker Live</strong></span>
+                <button onclick="reloadActiveModalFileList()" class="text-sky-400 hover:text-sky-300 font-bold flex items-center space-x-1">
+                    <i class="fa-solid fa-rotate"></i>
+                    <span>Refresh List</span>
+                </button>
+            </div>
+
+            <div id="driveFilesListContainer" class="max-h-80 overflow-y-auto space-y-2 pr-1"></div>
+
+            <div class="flex justify-end pt-2 border-t border-slate-800">
+                <button onclick="closeFileSelectModal()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-4 py-2 rounded-xl text-[16px] font-semibold">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- NOTICE MODAL -->
+    <div id="msgModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-slate-900 rounded-2xl border border-slate-800 max-w-sm w-full p-5 space-y-4 text-center shadow-2xl">
+            <div class="w-12 h-12 bg-orange-950/80 border border-orange-800 text-orange-400 rounded-full flex items-center justify-center mx-auto text-xl">
+                <i class="fa-solid fa-info"></i>
+            </div>
+            <h4 class="font-extrabold text-base text-white" id="msgModalTitle">Notice</h4>
+            <p class="text-[16px] text-slate-300" id="msgModalText"></p>
+            <div class="pt-2">
+                <button onclick="closeMsgModal()" class="w-full bg-orange-600 hover:bg-orange-500 text-white py-2 rounded-xl text-[16px] font-bold">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace']
+                    }
+                }
+            }
+        };
+
+        const SETTINGS_STORAGE_KEY = 'starviewer_drive_settings';
+        const AUTO_REFRESH_STEP_SECONDS = 30;
+        const AUTO_REFRESH_MAX_STEPS = 20; // 20 * 30s = 10 minutes
+
+        let viewerSettings = {
+            webhookUrl: '',
+            liveFolderName: 'StarTracker Live',
+            logsFolderName: 'StarTracker Logs',
+            autoRefreshSteps: 0
+        };
+
+        let autoRefreshTimerId = null;
+
+        function clampAutoRefreshSteps(val) {
+            const parsed = parseInt(val, 10);
+            if (Number.isNaN(parsed)) return 0;
+            return Math.max(0, Math.min(AUTO_REFRESH_MAX_STEPS, parsed));
+        }
+
+        function formatAutoRefreshLabel(steps) {
+            const safeSteps = clampAutoRefreshSteps(steps);
+            if (safeSteps === 0) return '0 min (OFF)';
+
+            const totalSeconds = safeSteps * AUTO_REFRESH_STEP_SECONDS;
+            if (totalSeconds < 60) {
+                return `Every ${totalSeconds} sec`;
+            }
+
+            const wholeMinutes = Math.floor(totalSeconds / 60);
+            const remSeconds = totalSeconds % 60;
+            if (remSeconds === 0) {
+                return wholeMinutes === 1 ? 'Every 1 min' : `Every ${wholeMinutes} mins`;
+            }
+            return `Every ${wholeMinutes}m ${remSeconds}s`;
+        }
+
+        function updateAutoRefreshDisplay(val) {
+            const display = document.getElementById('viewerAutoRefreshDisplay');
+            if (display) {
+                display.innerText = formatAutoRefreshLabel(val);
+            }
+        }
+
+        function restartAutoRefreshTimer() {
+            if (autoRefreshTimerId !== null) {
+                clearInterval(autoRefreshTimerId);
+                autoRefreshTimerId = null;
+            }
+
+            const safeSteps = clampAutoRefreshSteps(viewerSettings.autoRefreshSteps);
+            if (safeSteps <= 0) return;
+
+            const intervalMs = safeSteps * AUTO_REFRESH_STEP_SECONDS * 1000;
+            autoRefreshTimerId = setInterval(() => {
+                const isConcludedView =
+                    activeSourceMode === 'concluded' ||
+                    (activeLoadedFileMeta && activeLoadedFileMeta.mode === 'concluded');
+
+                if (isConcludedView) return;
+
+                if (activeLoadedFileMeta && activeLoadedFileMeta.id) {
+                    refreshCurrentMatchFile();
+                }
+            }, intervalMs);
+        }
+
+        function applyAutoRefreshInterval(val) {
+            const safeSteps = clampAutoRefreshSteps(val);
+            viewerSettings.autoRefreshSteps = safeSteps;
+
+            const slider = document.getElementById('viewerAutoRefreshSlider');
+            if (slider) slider.value = safeSteps;
+            updateAutoRefreshDisplay(safeSteps);
+
+            try {
+                localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(viewerSettings));
+            } catch (_) {}
+
+            restartAutoRefreshTimer();
+        }
+
+        function setRefreshButtonBusy(isRefreshing) {
+            const btn = document.getElementById('refreshMatchBtn');
+            if (!btn) return;
+
+            if (isRefreshing) {
+                if (!btn.dataset.originalHtml) {
+                    btn.dataset.originalHtml = btn.innerHTML;
+                }
+                btn.disabled = true;
+                btn.classList.add('opacity-80', 'cursor-wait');
+                btn.innerHTML = `
+                    <i class="fa-solid fa-spinner fa-spin"></i>
+                    <span>Refreshing</span>
+                `;
+            } else {
+                btn.disabled = false;
+                btn.classList.remove('opacity-80', 'cursor-wait');
+                if (btn.dataset.originalHtml !== undefined) {
+                    btn.innerHTML = btn.dataset.originalHtml;
+                    delete btn.dataset.originalHtml;
+                }
+            }
+        }
+
+        async function refreshCurrentMatchFile() {
+            if (!activeLoadedFileMeta || !activeLoadedFileMeta.id || !viewerSettings.webhookUrl) return;
+
+            const preservedPeriod = activeBoxScorePeriod || 'final';
+            setRefreshButtonBusy(true);
+            try {
+                const url = `${viewerSettings.webhookUrl}?action=getFile&fileId=${encodeURIComponent(activeLoadedFileMeta.id)}`;
+                const res = await fetch(url);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+                const result = await res.json();
+                if (!result.ok || !result.file) throw new Error(result.error || 'Failed to read match file.');
+
+                const rawContent = result.file.content;
+                const matchObj = (rawContent && rawContent.data && typeof rawContent.data === 'object')
+                    ? rawContent.data
+                    : rawContent;
+
+                if (matchObj && (matchObj.homeTeam || matchObj.awayTeam || Array.isArray(matchObj.exportedTeams))) {
+                    loadedMatch = normalizeMatchObject(matchObj);
+                    activeLoadedFileMeta = {
+                        ...activeLoadedFileMeta,
+                        name: result.file.name || activeLoadedFileMeta.name
+                    };
+                    renderLoadedMatch();
+                    switchBoxScorePeriod(preservedPeriod);
+                }
+            } catch (err) {
+                console.warn('Match refresh failed:', err);
+            } finally {
+                setRefreshButtonBusy(false);
+            }
+        }
+
+        let activeSourceMode = 'live'; // 'live' | 'concluded'
+        let activeLoadedFileMeta = null; // { id, name, mode }
+        let loadedMatch = null;
+        let activeBoxScorePeriod = 'final';
+
+        function createEmptyStats() {
+            return {
+                pts: 0, fgm: 0, fga: 0, pm3: 0, pa3: 0, ftm: 0, fta: 0,
+                offReb: 0, defReb: 0, ast: 0, stl: 0, blk: 0, to: 0, pf: 0
+            };
+        }
+
+        function loadViewerSettings() {
+            try {
+                const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
+                if (raw) {
+                    viewerSettings = { ...viewerSettings, ...JSON.parse(raw) };
+                }
+            } catch (_) {}
+
+            // Backward compatibility if an older setting stored minutes (0-10)
+            if (viewerSettings.autoRefreshSteps === undefined && viewerSettings.autoRefreshMinutes !== undefined) {
+                viewerSettings.autoRefreshSteps = clampAutoRefreshSteps(Number(viewerSettings.autoRefreshMinutes) * 2);
+            }
+
+            viewerSettings.autoRefreshSteps = clampAutoRefreshSteps(viewerSettings.autoRefreshSteps);
+
+            document.getElementById('viewerWebhookUrlInput').value = viewerSettings.webhookUrl || '';
+            document.getElementById('viewerLiveFolderInput').value = viewerSettings.liveFolderName || 'StarTracker Live';
+            document.getElementById('viewerLogsFolderInput').value = viewerSettings.logsFolderName || 'StarTracker Logs';
+
+            const slider = document.getElementById('viewerAutoRefreshSlider');
+            if (slider) slider.value = viewerSettings.autoRefreshSteps;
+            updateAutoRefreshDisplay(viewerSettings.autoRefreshSteps);
+            restartAutoRefreshTimer();
+        }
+
+        function saveViewerSettings() {
+            const webhookUrl = document.getElementById('viewerWebhookUrlInput').value.trim();
+            const liveFolderName = document.getElementById('viewerLiveFolderInput').value.trim() || 'StarTracker Live';
+            const logsFolderName = document.getElementById('viewerLogsFolderInput').value.trim() || 'StarTracker Logs';
+            const slider = document.getElementById('viewerAutoRefreshSlider');
+            const autoRefreshSteps = slider
+                ? clampAutoRefreshSteps(slider.value)
+                : clampAutoRefreshSteps(viewerSettings.autoRefreshSteps);
+
+            viewerSettings = { webhookUrl, liveFolderName, logsFolderName, autoRefreshSteps };
+            localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(viewerSettings));
+            updateAutoRefreshDisplay(autoRefreshSteps);
+            restartAutoRefreshTimer();
+            showMessageModal('Settings Saved', 'Google Drive folder and webhook settings have been saved.');
+        }
+
+        let currentMainView = 'boxscore';
+        let previousMainView = 'boxscore';
+
+        function switchMainView(viewKey) {
+            const settingsEl = document.getElementById('view-settings');
+            const isLeavingSettings = settingsEl && !settingsEl.classList.contains('hidden') && viewKey !== 'settings';
+
+            if (currentMainView && currentMainView !== viewKey) {
+                previousMainView = currentMainView;
+            }
+            currentMainView = viewKey;
+
+            document.getElementById('view-boxscore').classList.toggle('hidden', viewKey !== 'boxscore');
+            document.getElementById('view-settings').classList.toggle('hidden', viewKey !== 'settings');
+
+            if (isLeavingSettings && viewKey === 'boxscore' && loadedMatch) {
+                renderLoadedMatch();
+                switchBoxScorePeriod(activeBoxScorePeriod || 'final');
+            }
+
+            document.querySelectorAll('.menu-btn').forEach(btn => {
+                btn.classList.remove('border-orange-500', 'text-orange-400', 'bg-slate-900');
+                btn.classList.add('border-slate-800', 'text-slate-300', 'bg-slate-950');
+            });
+
+            const activeBtnId = viewKey === 'settings'
+                ? 'menu-settings'
+                : (activeSourceMode === 'concluded' ? 'menu-concluded' : 'menu-live');
+            const activeBtn = document.getElementById(activeBtnId);
+            if (activeBtn && (viewKey === 'settings' || loadedMatch)) {
+                activeBtn.classList.remove('border-slate-800', 'text-slate-300', 'bg-slate-950');
+                activeBtn.classList.add('border-orange-500', 'text-orange-400', 'bg-slate-900');
+            }
+        }
+
+        function handleSourceMenuClick(mode) {
+            const settingsEl = document.getElementById('view-settings');
+            const isInSettings = settingsEl && !settingsEl.classList.contains('hidden');
+
+            if (isInSettings) {
+                const targetView = previousMainView && previousMainView !== 'settings'
+                    ? previousMainView
+                    : 'boxscore';
+                switchMainView(targetView);
+                return;
+            }
+
+            openMatchSourceModal(mode);
+        }
+
+        async function openMatchSourceModal(mode) {
+            activeSourceMode = mode;
+
+            if (!viewerSettings.webhookUrl) {
+                switchMainView('settings');
+                showMessageModal('Webhook URL Required', 'Please enter your Google Apps Script Web App URL in Settings first.');
+                return;
+            }
+
+            const folderName = mode === 'live' ? viewerSettings.liveFolderName : viewerSettings.logsFolderName;
+            document.getElementById('fileSelectModalTitle').innerText = mode === 'live'
+                ? 'Select Live Match file'
+                : 'Select Concluded Match file';
+            document.getElementById('fileSelectModalIcon').className = mode === 'live'
+                ? 'fa-solid fa-tower-broadcast text-orange-400'
+                : 'fa-solid fa-flag-checkered text-emerald-400';
+            document.getElementById('fileSelectFolderLabel').innerText = folderName;
+
+            document.getElementById('fileSelectModal').classList.remove('hidden');
+            await fetchAndRenderDriveFiles(folderName);
+        }
+
+        function closeFileSelectModal() {
+            document.getElementById('fileSelectModal').classList.add('hidden');
+        }
+
+        async function reloadActiveModalFileList() {
+            const folderName = activeSourceMode === 'live' ? viewerSettings.liveFolderName : viewerSettings.logsFolderName;
+            await fetchAndRenderDriveFiles(folderName);
+        }
+
+		function formatDateTimeDDMMMYYYY24h(rawDate) {
+            if (!rawDate) return '';
+            const d = new Date(rawDate);
+            if (Number.isNaN(d.getTime())) return String(rawDate);
+
+            const day = String(d.getDate()).padStart(2, '0');
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            const month = months[d.getMonth()];
+            const year = d.getFullYear();
+            const hours = String(d.getHours()).padStart(2, '0');
+            const minutes = String(d.getMinutes()).padStart(2, '0');
+
+            return `${day}-${month}-${year} ${hours}:${minutes}`;
+        }
+
+        function extractMatchEndDateTime(rawContent) {
+            const matchObj = (rawContent && rawContent.data && typeof rawContent.data === 'object')
+                ? rawContent.data
+                : rawContent;
+
+            if (!matchObj || typeof matchObj !== 'object') return null;
+
+            const directEnd =
+                matchObj.completedAt ||
+                matchObj.endedAt ||
+                matchObj.endDate ||
+                matchObj.endTime ||
+                matchObj.matchEndDate ||
+                matchObj.matchEndTime ||
+                null;
+
+            if (directEnd) return directEnd;
+
+            // If completed, check events for a completion/end timestamp or latest event timestamp
+            if (Array.isArray(matchObj.events) && matchObj.events.length > 0) {
+                const endEvt = matchObj.events.find(e =>
+                    e && (e.statType === 'MATCH_COMPLETED' || (typeof e.description === 'string' && e.description.includes('MATCH COMPLETED')))
+                );
+                const candidateEvt = endEvt || matchObj.events[0];
+                if (candidateEvt) {
+                    if (candidateEvt.timestampIso || candidateEvt.date || candidateEvt.createdAt) {
+                        return candidateEvt.timestampIso || candidateEvt.date || candidateEvt.createdAt;
+                    }
+                    // If event has HH:mm:ss.ms timestamp and matchObj.date provides the calendar day, combine them
+                    if (candidateEvt.timestamp && matchObj.date) {
+                        const baseDay = new Date(matchObj.date);
+                        const timeMatch = String(candidateEvt.timestamp).match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+                        if (!Number.isNaN(baseDay.getTime()) && timeMatch) {
+                            const combined = new Date(baseDay);
+                            combined.setHours(
+                                parseInt(timeMatch[1], 10),
+                                parseInt(timeMatch[2], 10),
+                                timeMatch[3] ? parseInt(timeMatch[3], 10) : 0,
+                                0
+                            );
+                            return combined.toISOString();
+                        }
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        async function fetchAndRenderDriveFiles(folderName) {
+            const container = document.getElementById('driveFilesListContainer');
+            container.innerHTML = `<div class="text-slate-400 text-[16px] italic text-center py-6"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Fetching availble files from "${escapeHtml(folderName)}"...</div>`;
+
+            try {
+                const url = `${viewerSettings.webhookUrl}?action=list&folderName=${encodeURIComponent(folderName)}`;
+                const res = await fetch(url);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+                const result = await res.json();
+                if (!result.ok) throw new Error(result.error || 'Failed to list files from Google Drive.');
+
+                const files = result.files || [];
+                container.innerHTML = '';
+
+                if (files.length === 0) {
+                    container.innerHTML = `<div class="text-slate-500 text-[16px] italic text-center py-6">No valid match files found in "${escapeHtml(folderName)}".</div>`;
+                    return;
+                }
+
+                const enrichedFiles = await Promise.all(files.map(async (file) => {
+                    let endTimestamp = file.completedAt || file.endedAt || file.endDate || null;
+                    if (!endTimestamp && file.id) {
+                        try {
+                            const fileUrl = `${viewerSettings.webhookUrl}?action=getFile&fileId=${encodeURIComponent(file.id)}`;
+                            const fileRes = await fetch(fileUrl);
+                            if (fileRes.ok) {
+                                const fileJson = await fileRes.json();
+                                if (fileJson && fileJson.ok && fileJson.file) {
+                                    endTimestamp = extractMatchEndDateTime(fileJson.file.content);
+                                }
+                            }
+                        } catch (_) {}
+                    }
+                    return { ...file, resolvedEndTimestamp: endTimestamp };
+                }));
+
+                enrichedFiles.forEach(file => {
+                    const formattedEnd = file.resolvedEndTimestamp
+                        ? formatDateTimeDDMMMYYYY24h(file.resolvedEndTimestamp)
+                        : 'In Progress';
+
+                    const row = document.createElement('div');
+                    row.className = 'flex items-center justify-between p-3 bg-slate-950 rounded-xl border border-slate-800 hover:border-slate-700 transition gap-3';
+                    row.innerHTML = `
+                        <div class="min-w-0 space-y-0.5">
+                            <div class="font-bold text-white text-[16px] truncate" title="${escapeHtml(file.name)}">${escapeHtml(file.name)}</div>
+                            <div class="text-[13px] text-slate-400 font-mono">Last Updated: ${escapeHtml(formattedEnd)}</div>
+                        </div>
+                        <button onclick="loadDriveMatchFile('${file.id}', '${activeSourceMode}')" class="bg-orange-600 hover:bg-orange-500 text-white px-3.5 py-1.5 rounded-lg text-[15px] font-bold shrink-0 transition">
+                            Open
+                        </button>
+                    `;
+                    container.appendChild(row);
+                });
+            } catch (err) {
+                container.innerHTML = `<div class="text-rose-400 text-[15px] text-center py-6">Error loading files: ${escapeHtml(err && err.message ? err.message : String(err))}</div>`;
+            }
+        }
+
+        async function loadDriveMatchFile(fileId, mode, preservePeriod = false) {
+            const container = document.getElementById('driveFilesListContainer');
+            const targetPeriod = preservePeriod ? (activeBoxScorePeriod || 'final') : 'final';
+            if (container) {
+                container.innerHTML = `<div class="text-slate-300 text-[16px] italic text-center py-6"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Loading match box score...</div>`;
+            }
+
+            try {
+                const url = `${viewerSettings.webhookUrl}?action=getFile&fileId=${encodeURIComponent(fileId)}`;
+                const res = await fetch(url);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+                const result = await res.json();
+                if (!result.ok || !result.file) throw new Error(result.error || 'Failed to read match file.');
+
+                const rawContent = result.file.content;
+                const matchObj = (rawContent && rawContent.data && typeof rawContent.data === 'object')
+                    ? rawContent.data
+                    : rawContent;
+
+                if (!matchObj || (!matchObj.homeTeam && !matchObj.awayTeam && !Array.isArray(matchObj.exportedTeams))) {
+                    throw new Error('Selected file does not contain valid StarTracker match data.');
+                }
+
+                loadedMatch = normalizeMatchObject(matchObj);
+                activeLoadedFileMeta = {
+                    id: result.file.id,
+                    name: result.file.name,
+                    mode: mode
+                };
+                activeSourceMode = mode;
+
+                closeFileSelectModal();
+                switchMainView('boxscore');
+                renderLoadedMatch();
+                switchBoxScorePeriod(targetPeriod);
+            } catch (err) {
+                closeFileSelectModal();
+                showMessageModal('Load Failed', err && err.message ? err.message : String(err));
+            }
+        }
+
+        function normalizeMatchObject(raw) {
+            const clone = JSON.parse(JSON.stringify(raw));
+            const fallbackTeam = (label, color) => ({
+                name: label,
+                color: color,
+                scoreByQuarter: [0, 0, 0, 0],
+                roster: []
+            });
+
+            const isSingleAwayExport = clone.hideOpponent && clone.myTeamChoice === 'away';
+
+            if (Array.isArray(clone.exportedTeams) && clone.exportedTeams.length === 1) {
+                if (isSingleAwayExport) {
+                    if (!clone.awayTeam) clone.awayTeam = clone.exportedTeams[0];
+                } else {
+                    if (!clone.homeTeam) clone.homeTeam = clone.exportedTeams[0];
+                }
+            } else {
+                if (!clone.homeTeam && Array.isArray(clone.exportedTeams) && clone.exportedTeams[0]) {
+                    clone.homeTeam = clone.exportedTeams[0];
+                }
+                if (!clone.awayTeam && Array.isArray(clone.exportedTeams) && clone.exportedTeams[1]) {
+                    clone.awayTeam = clone.exportedTeams[1];
+                }
+            }
+
+            clone.homeTeam = clone.homeTeam || fallbackTeam('Home Team', '#f97316');
+            clone.awayTeam = clone.awayTeam || fallbackTeam('Away Team', '#38bdf8');
+            clone.homeTeam.scoreByQuarter = Array.isArray(clone.homeTeam.scoreByQuarter) ? clone.homeTeam.scoreByQuarter : [0, 0, 0, 0];
+            clone.awayTeam.scoreByQuarter = Array.isArray(clone.awayTeam.scoreByQuarter) ? clone.awayTeam.scoreByQuarter : [0, 0, 0, 0];
+            clone.homeTeam.roster = Array.isArray(clone.homeTeam.roster) ? clone.homeTeam.roster : [];
+            clone.awayTeam.roster = Array.isArray(clone.awayTeam.roster) ? clone.awayTeam.roster : [];
+
+            return clone;
+        }
+
+        function calculateTeamTotal(team) {
+            if (!team || !Array.isArray(team.scoreByQuarter)) return 0;
+            return team.scoreByQuarter.reduce((sum, val) => sum + (Number(val) || 0), 0);
+        }
+
+        function renderLoadedMatch() {
+            if (!loadedMatch) return;
+
+            document.getElementById('emptyMatchState').classList.add('hidden');
+            document.getElementById('loadedBoxScoreArea').classList.remove('hidden');
+
+            const homeTotal = calculateTeamTotal(loadedMatch.homeTeam);
+            const awayTotal = calculateTeamTotal(loadedMatch.awayTeam);
+
+            document.getElementById('homeScoreName').innerText = (loadedMatch.homeTeam.name || 'HOME').toUpperCase();
+            document.getElementById('awayScoreName').innerText = (loadedMatch.awayTeam.name || 'AWAY').toUpperCase();
+            document.getElementById('homeColorBadge').style.backgroundColor = loadedMatch.homeTeam.color || '#f97316';
+            document.getElementById('awayColorBadge').style.backgroundColor = loadedMatch.awayTeam.color || '#38bdf8';
+            document.getElementById('homeScore').innerText = homeTotal;
+            document.getElementById('awayScore').innerText = awayTotal;
+
+            const periodEl = document.getElementById('periodDisplay');
+            const modeBadge = document.getElementById('matchModeBadge');
+            const liveDot = document.getElementById('liveIndicatorDot');
+            const modeLabel = document.getElementById('matchModeLabel');
+
+            const isLive = activeSourceMode === 'live';
+            const isLiveTracking = isLive && loadedMatch.status !== 'COMPLETED';
+            const qtr = loadedMatch.currentQuarter || 1;
+
+            if (periodEl) {
+                periodEl.innerText = loadedMatch.status === 'COMPLETED'
+                    ? 'FINAL'
+                    : (qtr > 4 ? `OT${qtr - 4}` : `Q${qtr}`);
+
+                periodEl.classList.toggle('text-2xl', isLiveTracking);
+                periodEl.classList.toggle('sm:text-3xl', isLiveTracking);
+                periodEl.classList.toggle('text-xl', !isLiveTracking);
+                periodEl.classList.toggle('sm:text-2xl', !isLiveTracking);
+            }
+
+            if (modeLabel) {
+                modeLabel.innerText = isLive ? 'LIVE' : 'CONCLUDED';
+            }
+
+            if (modeBadge) {
+                modeBadge.classList.toggle('text-white', isLive);
+                modeBadge.classList.toggle('text-slate-300', !isLive);
+            }
+
+            if (liveDot) {
+                liveDot.classList.toggle('hidden', !isLive);
+            }
+
+            const fileLabel = document.getElementById('loadedFileMeta');
+            if (fileLabel && activeLoadedFileMeta) {
+                fileLabel.innerText = activeLoadedFileMeta.name;
+                fileLabel.title = activeLoadedFileMeta.name;
+            }
+
+            // Respect single-team mode for either Home or Away user team
+            const isSingleHome = Boolean(loadedMatch.hideOpponent && loadedMatch.myTeamChoice === 'home');
+            const isSingleAway = Boolean(loadedMatch.hideOpponent && loadedMatch.myTeamChoice === 'away');
+
+            document.getElementById('homeBoxSection').style.display = isSingleAway ? 'none' : 'block';
+            document.getElementById('awayBoxSection').style.display = isSingleHome ? 'none' : 'block';
+
+            renderBoxScoreTables();
+        }
+
+        function switchBoxScorePeriod(period) {
+            activeBoxScorePeriod = period;
+
+            document.querySelectorAll('.box-score-period-btn').forEach(btn => {
+                btn.classList.remove('bg-orange-600', 'text-white', 'shadow');
+                btn.classList.add('bg-slate-800', 'hover:bg-slate-700', 'text-slate-300');
+            });
+
+            const activeBtn = document.getElementById(`bs-tab-${period}`);
+            if (activeBtn) {
+                activeBtn.classList.remove('bg-slate-800', 'hover:bg-slate-700', 'text-slate-300');
+                activeBtn.classList.add('bg-orange-600', 'text-white', 'shadow');
+            }
+
+            if (loadedMatch) {
+                renderBoxScoreTables();
+            }
+        }
+
+        function renderBoxScoreTables() {
+            if (!loadedMatch) return;
+            renderQuarterSummary();
+            renderTeamBoxTable(loadedMatch.homeTeam, 'homeBoxBadge', 'homeBoxTitle', 'homeBoxScoreBody', 'homeBoxScoreFoot');
+            renderTeamBoxTable(loadedMatch.awayTeam, 'awayBoxBadge', 'awayBoxTitle', 'awayBoxScoreBody', 'awayBoxScoreFoot');
+        }
+
+        function renderQuarterSummary() {
+            const tbody = document.getElementById('quarterSummaryBody');
+            tbody.innerHTML = '';
+
+            const createRow = (team) => {
+                const q1 = team.scoreByQuarter[0] || 0;
+                const q2 = team.scoreByQuarter[1] || 0;
+                const q3 = team.scoreByQuarter[2] || 0;
+                const q4 = team.scoreByQuarter[3] || 0;
+                let ot = 0;
+                for (let i = 4; i < team.scoreByQuarter.length; i++) ot += team.scoreByQuarter[i] || 0;
+                const total = calculateTeamTotal(team);
+
+                return `
+                    <tr class="hover:bg-slate-800/40">
+                        <td class="py-2 text-[18px] text-left font-bold text-white px-2">${escapeHtml(team.name)}</td>
+                        <td class="py-2 text-[18px] px-2">${q1}</td>
+                        <td class="py-2 text-[18px] px-2">${q2}</td>
+                        <td class="py-2 text-[18px] px-2">${q3}</td>
+                        <td class="py-2 text-[18px] px-2">${q4}</td>
+                        <td class="py-2 text-[18px] px-2">${ot}</td>
+                        <td class="py-2 px-2 font-black text-orange-400 text-[18px]">${total}</td>
+                    </tr>
+                `;
+            };
+
+            tbody.innerHTML = createRow(loadedMatch.homeTeam) + createRow(loadedMatch.awayTeam);
+        }
+
+        function getPlayerStatsForPeriod(player, periodKey) {
+            if (periodKey === 'final' || !player.statsByQuarter) {
+                return { ...createEmptyStats(), ...(player.stats || {}) };
+            }
+            if (periodKey === 'OT') {
+                const combined = createEmptyStats();
+                Object.keys(player.statsByQuarter).forEach(qKey => {
+                    const qNum = Number(qKey);
+                    if (!Number.isNaN(qNum) && qNum >= 5) {
+                        const qs = player.statsByQuarter[qKey] || {};
+                        Object.keys(combined).forEach(statKey => {
+                            combined[statKey] += Number(qs[statKey]) || 0;
+                        });
+                    }
+                });
+                return combined;
+            }
+            return { ...createEmptyStats(), ...(player.statsByQuarter[periodKey] || {}) };
+        }
+
+        function renderTeamBoxTable(team, badgeId, titleId, bodyId, footId) {
+            document.getElementById(badgeId).style.backgroundColor = team.color || '#f97316';
+
+            const periodLabel = activeBoxScorePeriod === 'final'
+                ? 'Final Box Score'
+                : (activeBoxScorePeriod === 'OT' ? 'OT Box Score' : `Q${activeBoxScorePeriod} Box Score`);
+            document.getElementById(titleId).innerText = `${team.name} - ${periodLabel}`;
+
+            const tbody = document.getElementById(bodyId);
+            const tfoot = document.getElementById(footId);
+            tbody.innerHTML = '';
+
+            let totals = createEmptyStats();
+            totals.eff = 0;
+
+            team.roster.forEach(player => {
+                const s = getPlayerStatsForPeriod(player, activeBoxScorePeriod);
+
+                totals.pts += s.pts; totals.fgm += s.fgm; totals.fga += s.fga;
+                totals.pm3 += s.pm3; totals.pa3 += s.pa3; totals.ftm += s.ftm; totals.fta += s.fta;
+                totals.offReb += s.offReb; totals.defReb += s.defReb; totals.ast += s.ast;
+                totals.stl += s.stl; totals.blk += s.blk; totals.to += s.to; totals.pf += s.pf;
+
+                const totalReb = s.offReb + s.defReb;
+                const missedFg = s.fga - s.fgm;
+                const missed3p = s.pa3 - s.pm3;
+                const missedFt = s.fta - s.ftm;
+                const playerEff = (s.pts + totalReb + s.ast + s.stl + s.blk) - (s.to + missedFg + missed3p + missedFt);
+                totals.eff += playerEff;
+
+                const fgPct = s.fga > 0 ? ((s.fgm / s.fga) * 100).toFixed(0) + '%' : '0%';
+                const p3Pct = s.pa3 > 0 ? ((s.pm3 / s.pa3) * 100).toFixed(0) + '%' : '0%';
+                const ftPct = s.fta > 0 ? ((s.ftm / s.fta) * 100).toFixed(0) + '%' : '0%';
+
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-800/40 text-slate-200 border-b border-slate-800/80';
+                tr.innerHTML = `
+                    <td class="py-2 px-1.5 w-10 font-bold text-orange-400">#${escapeHtml(String(player.number || ''))}</td>
+                    <td class="py-2 px-1 text-center w-6">${player.onCourt ? '<i class="fa-solid fa-check text-emerald-400" title="On Court"></i>' : ''}</td>
+                    <td class="p-2 font-semibold text-white truncate max-w-[200px]">${escapeHtml(player.name || '')}</td>
+                    <td class="p-2 text-center font-bold text-amber-300">${s.pts}</td>
+                    <td class="p-2 text-center font-black text-orange-400">${playerEff}</td>
+                    <td class="p-2 text-center">${s.fgm}/${s.fga}</td>
+                    <td class="p-2 text-center text-slate-400">${fgPct}</td>
+                    <td class="p-2 text-center">${s.pm3}/${s.pa3}</td>
+                    <td class="p-2 text-center text-slate-400">${p3Pct}</td>
+                    <td class="p-2 text-center">${s.ftm}/${s.fta}</td>
+                    <td class="p-2 text-center text-slate-400">${ftPct}</td>
+                    <td class="p-2 text-center font-semibold">${s.offReb}|${s.defReb}</td>
+                    <td class="p-2 text-center">${s.ast}</td>
+                    <td class="p-2 text-center">${s.stl}</td>
+                    <td class="p-2 text-center">${s.blk}</td>
+                    <td class="p-2 text-center text-amber-400/90">${s.to}</td>
+                    <td class="p-2 text-center text-rose-400/90">${s.pf}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            const totFgPct = totals.fga > 0 ? ((totals.fgm / totals.fga) * 100).toFixed(0) + '%' : '0%';
+            const tot3Pct = totals.pa3 > 0 ? ((totals.pm3 / totals.pa3) * 100).toFixed(0) + '%' : '0%';
+            const totFtPct = totals.fta > 0 ? ((totals.ftm / totals.fta) * 100).toFixed(0) + '%' : '0%';
+
+            tfoot.innerHTML = `
+                <tr class="text-white">
+                    <td class="p-2" colspan="3">TOTALS</td>
+                    <td class="p-2 text-center text-amber-400">${totals.pts}</td>
+                    <td class="p-2 text-center text-orange-400 font-black">${totals.eff}</td>
+                    <td class="p-2 text-center">${totals.fgm}/${totals.fga}</td>
+                    <td class="p-2 text-center text-slate-400">${totFgPct}</td>
+                    <td class="p-2 text-center">${totals.pm3}/${totals.pa3}</td>
+                    <td class="p-2 text-center text-slate-400">${tot3Pct}</td>
+                    <td class="p-2 text-center">${totals.ftm}/${totals.fta}</td>
+                    <td class="p-2 text-center text-slate-400">${totFtPct}</td>
+                    <td class="p-2 text-center font-semibold">${totals.offReb}|${totals.defReb}</td>
+                    <td class="p-2 text-center">${totals.ast}</td>
+                    <td class="p-2 text-center">${totals.stl}</td>
+                    <td class="p-2 text-center">${totals.blk}</td>
+                    <td class="p-2 text-center text-amber-400/90">${totals.to}</td>
+                    <td class="p-2 text-center text-rose-400/90">${totals.pf}</td>
+                </tr>
+            `;
+        }
+
+        function buildPrintTeamTableHTML(team, periodKey, periodLabel) {
+            let totals = createEmptyStats();
+            totals.eff = 0;
+            let rowsHtml = '';
+
+            team.roster.forEach(player => {
+                const s = getPlayerStatsForPeriod(player, periodKey);
+
+                totals.pts += s.pts; totals.fgm += s.fgm; totals.fga += s.fga;
+                totals.pm3 += s.pm3; totals.pa3 += s.pa3; totals.ftm += s.ftm; totals.fta += s.fta;
+                totals.offReb += s.offReb; totals.defReb += s.defReb; totals.ast += s.ast;
+                totals.stl += s.stl; totals.blk += s.blk; totals.to += s.to; totals.pf += s.pf;
+
+                const totalReb = s.offReb + s.defReb;
+                const missedFg = s.fga - s.fgm;
+                const missed3p = s.pa3 - s.pm3;
+                const missedFt = s.fta - s.ftm;
+                const playerEff = (s.pts + totalReb + s.ast + s.stl + s.blk) - (s.to + missedFg + missed3p + missedFt);
+                totals.eff += playerEff;
+
+                const fgPct = s.fga > 0 ? ((s.fgm / s.fga) * 100).toFixed(0) + '%' : '0%';
+                const p3Pct = s.pa3 > 0 ? ((s.pm3 / s.pa3) * 100).toFixed(0) + '%' : '0%';
+                const ftPct = s.fta > 0 ? ((s.ftm / s.fta) * 100).toFixed(0) + '%' : '0%';
+
+                rowsHtml += `
+                    <tr>
+                        <td style="font-weight:700; width:28px; padding:3px 3px; text-align:center; white-space:nowrap;">#${escapeHtml(String(player.number || ''))}</td>
+                        <td style="font-weight:600; text-align:left;">${escapeHtml(player.name || '')}</td>
+                        <td style="text-align:center; font-weight:700;">${s.pts}</td>
+                        <td style="text-align:center; font-weight:700;">${playerEff}</td>
+                        <td style="text-align:center;">${s.fgm}/${s.fga}</td>
+                        <td style="text-align:center;">${fgPct}</td>
+                        <td style="text-align:center;">${s.pm3}/${s.pa3}</td>
+                        <td style="text-align:center;">${p3Pct}</td>
+                        <td style="text-align:center;">${s.ftm}/${s.fta}</td>
+                        <td style="text-align:center;">${ftPct}</td>
+                        <td style="text-align:center;">${s.offReb}|${s.defReb}</td>
+                        <td style="text-align:center;">${s.ast}</td>
+                        <td style="text-align:center;">${s.stl}</td>
+                        <td style="text-align:center;">${s.blk}</td>
+                        <td style="text-align:center;">${s.to}</td>
+                        <td style="text-align:center;">${s.pf}</td>
+                    </tr>
+                `;
+            });
+
+            const totFgPct = totals.fga > 0 ? ((totals.fgm / totals.fga) * 100).toFixed(0) + '%' : '0%';
+            const tot3Pct = totals.pa3 > 0 ? ((totals.pm3 / totals.pa3) * 100).toFixed(0) + '%' : '0%';
+            const totFtPct = totals.fta > 0 ? ((totals.ftm / totals.fta) * 100).toFixed(0) + '%' : '0%';
+
+            return `
+                <div class="print-card">
+                    <h3>${escapeHtml(team.name)} — ${escapeHtml(periodLabel)}</h3>
+                    <table class="font-mono">
+                        <thead>
+                            <tr>
+                                <th style="width:28px; padding:3px 3px; text-align:center; white-space:nowrap;">#</th>
+                                <th style="text-align:left;">Player</th>
+                                <th>PTS</th>
+                                <th>EFF</th>
+                                <th>FGM/A</th>
+                                <th>FG%</th>
+                                <th>3PM/A</th>
+                                <th>3P%</th>
+                                <th>FTM/A</th>
+                                <th>FT%</th>
+                                <th>REB O|D</th>
+                                <th>AST</th>
+                                <th>STL</th>
+                                <th>BLK</th>
+                                <th>TO</th>
+                                <th>PF</th>
+                            </tr>
+                        </thead>
+                        <tbody>${rowsHtml}</tbody>
+                        <tfoot>
+                            <tr>
+                                <td colspan="2" style="text-align:left;">TOTALS</td>
+                                <td style="text-align:center;">${totals.pts}</td>
+                                <td style="text-align:center;">${totals.eff}</td>
+                                <td style="text-align:center;">${totals.fgm}/${totals.fga}</td>
+                                <td style="text-align:center;">${totFgPct}</td>
+                                <td style="text-align:center;">${totals.pm3}/${totals.pa3}</td>
+                                <td style="text-align:center;">${tot3Pct}</td>
+                                <td style="text-align:center;">${totals.ftm}/${totals.fta}</td>
+                                <td style="text-align:center;">${totFtPct}</td>
+                                <td style="text-align:center;">${totals.offReb}|${totals.defReb}</td>
+                                <td style="text-align:center;">${totals.ast}</td>
+                                <td style="text-align:center;">${totals.stl}</td>
+                                <td style="text-align:center;">${totals.blk}</td>
+                                <td style="text-align:center;">${totals.to}</td>
+                                <td style="text-align:center;">${totals.pf}</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            `;
+        }
+
+        function exportGamePDF() {
+            if (!loadedMatch) return;
+            renderBoxScoreTables();
+
+            const existing = document.getElementById('printBoxScoreContainer');
+            if (existing) existing.remove();
+
+            const printContainer = document.createElement('div');
+            printContainer.id = 'printBoxScoreContainer';
+            printContainer.className = 'hidden';
+
+            const quarters = [
+                { key: 1, label: 'Q1 Box Score' },
+                { key: 2, label: 'Q2 Box Score' },
+                { key: 3, label: 'Q3 Box Score' },
+                { key: 4, label: 'Q4 Box Score' }
+            ];
+            if ((loadedMatch.currentQuarter || 1) > 4 || loadedMatch.homeTeam.scoreByQuarter.length > 4 || loadedMatch.awayTeam.scoreByQuarter.length > 4) {
+                quarters.push({ key: 'OT', label: 'OT Box Score' });
+            }
+
+            const matchDateLabel = loadedMatch.date ? new Date(loadedMatch.date).toLocaleDateString() : new Date().toLocaleDateString();
+            const quarterSummaryHTML = `
+                <div class="print-card">
+                    <h3>Quarter Breakdown Summary (${escapeHtml(matchDateLabel)})</h3>
+                    <table class="font-mono" style="text-align:center;">
+                        <thead>
+                            <tr>
+                                <th style="text-align:left;">Team</th>
+                                <th>Q1</th>
+                                <th>Q2</th>
+                                <th>Q3</th>
+                                <th>Q4</th>
+                                <th>OT</th>
+                                <th>TOTAL</th>
+                            </tr>
+                        </thead>
+                        <tbody>${document.getElementById('quarterSummaryBody').innerHTML}</tbody>
+                    </table>
+                </div>
+            `;
+
+            const teamsToPrint = [];
+            if (document.getElementById('homeBoxSection').style.display !== 'none') {
+                teamsToPrint.push(loadedMatch.homeTeam);
+            }
+            if (document.getElementById('awayBoxSection').style.display !== 'none') {
+                teamsToPrint.push(loadedMatch.awayTeam);
+            }
+
+            const d = loadedMatch.date ? new Date(loadedMatch.date) : new Date();
+            const yyyy = d.getFullYear().toString();
+            const mm = (d.getMonth() + 1).toString().padStart(2, '0');
+            const dd = d.getDate().toString().padStart(2, '0');
+            const yyyymmdd = `${yyyy}${mm}${dd}`;
+
+            const reportTeamName = teamsToPrint.length === 1
+                ? teamsToPrint[0].name
+                : `${loadedMatch.homeTeam.name} vs ${loadedMatch.awayTeam.name}`;
+
+            const originalTitle = document.title;
+            document.title = `${yyyymmdd} - ${reportTeamName} - StarViewer Box Score Report`;
+
+            let pagesHTML = '';
+            teamsToPrint.forEach(team => {
+                pagesHTML += `
+                    <div class="print-landscape-page">
+                        ${quarterSummaryHTML}
+                        ${buildPrintTeamTableHTML(team, 'final', 'Final Box Score')}
+                    </div>
+                `;
+                quarters.forEach(q => {
+                    pagesHTML += `
+                        <div class="print-landscape-page">
+                            ${buildPrintTeamTableHTML(team, q.key, q.label)}
+                        </div>
+                    `;
+                });
+            });
+
+            printContainer.innerHTML = pagesHTML;
+            document.getElementById('view-boxscore').appendChild(printContainer);
+
+            setTimeout(() => {
+                window.print();
+                setTimeout(() => {
+                    document.title = originalTitle;
+                    const el = document.getElementById('printBoxScoreContainer');
+                    if (el) el.remove();
+                }, 500);
+            }, 150);
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function showMessageModal(title, text) {
+            document.getElementById('msgModalTitle').innerText = title;
+            document.getElementById('msgModalText').innerText = text;
+            document.getElementById('msgModal').classList.remove('hidden');
+        }
+
+        function closeMsgModal() {
+            document.getElementById('msgModal').classList.add('hidden');
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            loadViewerSettings();
+            if (!viewerSettings.webhookUrl) {
+                switchMainView('settings');
+            } else {
+                switchMainView('boxscore');
+            }
+        });
+    </script>
+</body>
+</html>
